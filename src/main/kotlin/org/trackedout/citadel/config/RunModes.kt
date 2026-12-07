@@ -7,6 +7,7 @@ import org.trackedout.client.apis.WorldsApi
 import org.trackedout.client.models.Config
 import org.trackedout.client.models.Event
 import org.trackedout.client.models.League
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.logging.Logger
 
 // Per-player config key holding the league slug the player selected as their run mode
@@ -26,6 +27,13 @@ class RunModes(
     private val serverName: String,
     private val logger: Logger,
 ) {
+    private val choiceListeners = CopyOnWriteArrayList<(playerName: String) -> Unit>()
+
+    // Called with the player's name after they have chosen a run mode
+    fun onChoose(listener: (playerName: String) -> Unit) {
+        choiceListeners.add(listener)
+    }
+
     fun selectableLeagues(playerName: String): List<League> =
         leagueCache.getLeagues().filter { isSelectable(it, playerName) }
 
@@ -86,6 +94,7 @@ class RunModes(
             )
         }
         configApi.configsAddConfigPost(Config(entity = playerName, key = FILTER_MODE_SLUG_CONFIG, value = slug))
+        choiceListeners.forEach { it(playerName) }
     }
 
     // Only drafts are gated on world builders, so only they cost a world lookup

@@ -26,7 +26,7 @@ class LeagueCache(
             override fun run() {
                 refresh()
             }
-        }.runTaskTimerAsynchronously(plugin, 0, 20 * 60 * 5) // Refresh every 5 minutes
+        }.runTaskTimerAsynchronously(plugin, 0, 20 * 30) // Refresh every 30 seconds, so schedule changes show up quickly
     }
 
     fun refresh() {

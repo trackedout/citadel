@@ -5,43 +5,108 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.Component.text
 import net.kyori.adventure.text.TextComponent
 import net.kyori.adventure.text.format.NamedTextColor
+import net.kyori.adventure.text.format.TextColor
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.megavex.scoreboardlibrary.api.sidebar.Sidebar
 import org.bukkit.Material
 import org.bukkit.block.Block
 import org.bukkit.block.sign.Side
+import org.bukkit.entity.Player
 import org.bukkit.scheduler.BukkitRunnable
 import org.trackedout.citadel.mongo.DungeonState
 import org.trackedout.citadel.mongo.MongoDBManager
 import org.trackedout.citadel.mongo.MongoDungeon
+import org.trackedout.citadel.config.runTypeFromLeague
+import org.trackedout.citadel.sidebar.phaseStatus
 import org.trackedout.client.apis.StatusApi
+import org.trackedout.client.models.League
+import org.trackedout.client.models.StatusSection
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+private const val SELECTED_LEAGUE_TTL_SECONDS = 15L
 
 // WARNING: This task is processed *asynchronously*, and thus most interactions with the main Minecraft thread
 // must go through a sync task scheduler. The Scoreboard lib is thread-safe, so it doesn't require a sync task.
 class StatusTaskRunner(
     private val plugin: Citadel,
     private val statusApi: StatusApi,
-    private val sidebar: Sidebar,
+    private val createSidebar: () -> Sidebar,
     private val sidebar2: Sidebar,
 ) : BukkitRunnable() {
+    // One per selected league with phases, so its players see where its phases are. Players whose
+    // league has no phases share the other one
+    private val statusSidebars = ConcurrentHashMap<String, Sidebar>()
+    private val sharedStatusSidebar by lazy { createSidebar() }
+
+    private data class SelectedLeague(val league: League?, val fetchedAt: Instant)
+
+    // Finding the selected league calls the backend, so it is not done for every player on every run
+    private val selectedLeagues = ConcurrentHashMap<UUID, SelectedLeague>()
+
+    @Volatile
+    private var lastStatusLines: List<Component> = emptyList()
+
     override fun run() {
         plugin.debug("[Async task ${this.taskId}] Fetching network status from Dunga Dunga")
 
-        val statusSections = statusApi.getStatus()
-        val mm = MiniMessage.miniMessage()
+        val statusLines = statusLines(statusApi.getStatus())
+        lastStatusLines = statusLines
+        val now = Instant.now()
 
-        if (sidebar.closed()) {
+        plugin.server.onlinePlayers.forEach {
+            if (it.scoreboardTags.contains(debugDetailsTag)) {
+                sidebar2.addPlayer(it)
+                moveToStatusSidebar(it, null)
+            } else if (it.scoreboardTags.contains(disableScoreboardTag)) {
+                // Remove if unwanted
+                moveToStatusSidebar(it, null)
+                sidebar2.removePlayer(it)
+            } else {
+                // Default to showing the scoreboard to all players
+                moveToStatusSidebar(it, statusSidebarFor(selectedLeagueWithPhases(it, now)))
+                sidebar2.removePlayer(it)
+            }
+        }
+        selectedLeagues.keys.retainAll(plugin.server.onlinePlayers.map { it.uniqueId }.toSet())
+
+        render(sharedStatusSidebar, statusLines, null, now)
+        statusSidebars.forEach { (slug, sidebar) -> render(sidebar, statusLines, plugin.leagueCache.getLeagueBySlug(slug), now) }
+
+        updateSecondarySidebar()
+        updateDungeonStatusSigns()
+    }
+
+    // Shows the player the sidebar of the league they just chose, without waiting for the next run.
+    // Calls the backend, so use it off the main thread
+    fun refreshSelectedLeague(playerName: String) {
+        val player = plugin.server.getPlayerExact(playerName) ?: return
+        selectedLeagues.remove(player.uniqueId)
+        if (player.scoreboardTags.contains(debugDetailsTag) || player.scoreboardTags.contains(disableScoreboardTag)) {
             return
         }
-        sidebar.clearLines()
-        sidebar.title(text("Network Status"))
 
-        var lines = 0
+        val now = Instant.now()
+        val league = selectedLeagueWithPhases(player, now)
+        val sidebar = statusSidebarFor(league)
+        render(sidebar, lastStatusLines, league, now)
+        moveToStatusSidebar(player, sidebar)
+    }
+
+    fun close() {
+        sharedStatusSidebar.close()
+        statusSidebars.values.forEach { it.close() }
+    }
+
+    private fun statusLines(statusSections: List<StatusSection>): List<Component> {
+        val mm = MiniMessage.miniMessage()
+        val lines = mutableListOf<Component>()
         for (statusSection in statusSections) {
-            if (lines > 0) {
-                sidebar.line(lines++, Component.empty())
+            if (lines.isNotEmpty()) {
+                lines.add(Component.empty())
             }
-            sidebar.line(lines++, mm.deserialize(statusSection.header!!).asComponent())
+            lines.add(mm.deserialize(statusSection.header!!).asComponent())
 
             statusSection.lines?.forEach {
                 val parsed = mm.deserialize(it.key!!)
@@ -52,27 +117,54 @@ class StatusTaskRunner(
                     .append(
                         text("${it.value!!}").colorIfAbsent(NamedTextColor.AQUA)
                     ).build()
-                sidebar.line(lines++, textComponent)
+                lines.add(textComponent)
             }
         }
+        return lines
+    }
 
-        updateSecondarySidebar()
-        updateDungeonStatusSigns()
-
-        plugin.server.onlinePlayers.forEach {
-            if (it.scoreboardTags.contains(debugDetailsTag)) {
-                sidebar2.addPlayer(it)
-                sidebar.removePlayer(it)
-            } else if (it.scoreboardTags.contains(disableScoreboardTag)) {
-                // Remove if unwanted
-                sidebar.removePlayer(it)
-                sidebar2.removePlayer(it)
-            } else {
-                // Default to showing the scoreboard to all players
-                sidebar.addPlayer(it)
-                sidebar2.removePlayer(it)
-            }
+    private fun render(sidebar: Sidebar, statusLines: List<Component>, league: League?, now: Instant) {
+        if (sidebar.closed()) {
+            return
         }
+        val phaseLines = league?.let { phaseLine(it, now) }?.let { listOf(it, Component.empty()) }.orEmpty()
+
+        sidebar.clearLines()
+        sidebar.title(text("Network Status"))
+        (phaseLines + statusLines).take(sidebar.maxLines()).forEachIndexed { index, line -> sidebar.line(index, line) }
+    }
+
+    private fun phaseLine(league: League, now: Instant): Component? {
+        val status = phaseStatus(league.phases, now) ?: return null
+        val leagueColour = runTypeFromLeague(league)?.displayColour?.let { TextColor.color(it) } ?: NamedTextColor.GOLD
+        return text("${league.displayName ?: league.slug}: ").color(leagueColour)
+            .append(text(status).color(NamedTextColor.AQUA))
+    }
+
+    private fun statusSidebarFor(league: League?): Sidebar =
+        league?.slug?.let { slug -> statusSidebars.computeIfAbsent(slug) { createSidebar() } } ?: sharedStatusSidebar
+
+    // A player is in at most one status sidebar, null takes them out of all of them
+    private fun moveToStatusSidebar(player: Player, target: Sidebar?) {
+        (statusSidebars.values + sharedStatusSidebar).filter { it !== target }.forEach { it.removePlayer(player) }
+        target?.addPlayer(player)
+    }
+
+    private fun selectedLeagueWithPhases(player: Player, now: Instant): League? {
+        val cached = selectedLeagues[player.uniqueId]
+        if (cached != null && cached.fetchedAt.plusSeconds(SELECTED_LEAGUE_TTL_SECONDS).isAfter(now)) {
+            return cached.league
+        }
+
+        val league = try {
+            plugin.runModes.current(player.name)?.longId?.let { plugin.leagueCache.getLeagueBySlug(it) }
+        } catch (e: Exception) {
+            plugin.logger.warning("Could not find the run mode of ${player.name}: ${e.message}")
+            cached?.league
+        }?.takeIf { !it.phases.isNullOrEmpty() }
+
+        selectedLeagues[player.uniqueId] = SelectedLeague(league, now)
+        return league
     }
 
     private fun updateSecondarySidebar() {

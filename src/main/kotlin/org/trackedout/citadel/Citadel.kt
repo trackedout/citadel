@@ -94,7 +94,7 @@ import kotlin.time.toJavaDuration
 class Citadel : JavaPlugin() {
     private val manager: PaperCommandManager by lazy { PaperCommandManager(this) }
     private lateinit var scoreboardLibrary: ScoreboardLibrary
-    private lateinit var sidebar: Sidebar
+    private lateinit var statusTaskRunner: StatusTaskRunner
     private lateinit var sidebar2: Sidebar
     val serverName by lazy { getEnvOrDefault("SERVER_NAME", InetAddress.getLocalHost().hostName) }
     val dungaAPIPath by lazy { getEnvOrDefault("DUNGA_API", "http://localhost:3000/v1") }
@@ -249,9 +249,9 @@ class Citadel : JavaPlugin() {
             logger.warning("No scoreboard packet adapter available!")
         }
 
-        sidebar = scoreboardLibrary.createSidebar()
         sidebar2 = scoreboardLibrary.createSidebar()
-        val statusTaskRunner = StatusTaskRunner(this, statusApi, sidebar, sidebar2)
+        statusTaskRunner = StatusTaskRunner(this, statusApi, { scoreboardLibrary.createSidebar() }, sidebar2)
+        runModes.onChoose(statusTaskRunner::refreshSelectedLeague)
         statusTaskRunner.runTaskTimerAsynchronously(this, 20 * 5, 60) // Repeat every 60 ticks (3 seconds)
 
         leaderboardTaskRunner = LeaderboardTaskRunner(this)
@@ -387,9 +387,9 @@ class Citadel : JavaPlugin() {
         logger.info("Citadel has been disabled")
         Bukkit.getScheduler().cancelTasks(this)
         server.messenger.unregisterIncomingPluginChannel(this)
-        scoreboardLibrary.close()
-        sidebar.close()
+        statusTaskRunner.close()
         sidebar2.close()
+        scoreboardLibrary.close()
         MongoDBManager.shutdown()
     }
 
