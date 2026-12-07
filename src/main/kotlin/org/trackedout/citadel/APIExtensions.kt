@@ -4,8 +4,6 @@ import com.google.gson.Gson
 import org.trackedout.client.apis.ConfigApi
 import org.trackedout.client.infrastructure.ClientError
 import org.trackedout.client.infrastructure.ClientException
-import java.time.Duration
-import java.time.Instant
 
 private val gson = Gson()
 
@@ -40,20 +38,3 @@ fun ConfigApi.getBool(entity: String, key: String, default: Boolean = false): Bo
 }
 
 // Returns a relative time in the future, or null if it's already past
-fun getFutureRelativeTime(isoString: String): String? {
-    val target = Instant.parse(isoString)
-    val now = Instant.now()
-    val diff = Duration.between(now, target)
-
-    if (diff.isNegative || diff.isZero) return null
-
-    val days = diff.toDays()
-    val hours = diff.toHours() % 24
-    val minutes = diff.toMinutes() % 60
-
-    return when {
-        days >= 1 -> "$days day${if (days > 1) "s" else ""}"
-        hours >= 1 -> "$hours hours and $minutes minutes"
-        else -> "very soon!"
-    }
-}

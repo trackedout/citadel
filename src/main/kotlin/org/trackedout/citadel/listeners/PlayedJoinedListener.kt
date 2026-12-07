@@ -16,6 +16,7 @@ import org.trackedout.citadel.LeaderboardState
 import org.trackedout.citadel.async
 import org.trackedout.citadel.getBool
 import org.trackedout.citadel.config.activePhaseSchedule
+import org.trackedout.citadel.config.nextPhaseSchedule
 import org.trackedout.citadel.config.leaderboardScope
 import org.trackedout.citadel.getFutureRelativeTime
 import org.trackedout.citadel.regions
@@ -26,6 +27,7 @@ import org.trackedout.client.apis.EventsApi
 import org.trackedout.client.models.Config
 import org.trackedout.client.models.Event
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 class PlayedJoinedListener(
@@ -84,6 +86,12 @@ class PlayedJoinedListener(
             val phases = plugin.competitivePhases.current() ?: return@async
             val activePhase = phases.activePhaseSchedule()
             if (activePhase == null) {
+                val nextPhase = phases.nextPhaseSchedule(Instant.now())
+                val opensIn = nextPhase?.start?.let { getFutureRelativeTime(it) }
+                if (nextPhase != null && opensIn != null) {
+                    player.sendMiniMessage("<aqua>Competitive Phase <gold>#${nextPhase.phase}</gold> starts in <gold>$opensIn</gold></aqua>")
+                    return@async
+                }
                 phases.leaderboardPhase?.let { player.sendMiniMessage("<aqua>Competitive Phase <gold>#$it</gold> has ended</aqua>") }
                 return@async
             }

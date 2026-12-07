@@ -4,6 +4,7 @@ import org.trackedout.client.apis.LeaguesApi
 import org.trackedout.client.infrastructure.ClientException
 import org.trackedout.client.models.LeaguePhase
 import org.trackedout.client.models.LeaguePhases
+import java.time.Instant
 import java.util.logging.Logger
 
 private const val NOT_FOUND = 404
@@ -30,6 +31,12 @@ class CompetitivePhases(
 
 fun LeaguePhases.activePhaseSchedule(): LeaguePhase? =
     activePhase?.let { number -> phases?.find { it.phase == number } }
+
+// The first phase that has not started yet, the backend closes queueing until it starts
+fun LeaguePhases.nextPhaseSchedule(now: Instant): LeaguePhase? =
+    phases.orEmpty()
+        .filter { phase -> phase.start?.let { Instant.parse(it).isAfter(now) } ?: false }
+        .minByOrNull { Instant.parse(it.start) }
 
 // The league and highest completed phase the leaderboard covers
 data class LeaderboardScope(val leagueSlug: String, val phase: Int) {
