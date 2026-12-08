@@ -44,9 +44,9 @@ class LeaderboardCommand(
     @Description("Show the leaderboard and optionally animate")
     fun showLeaderboard(source: CommandSender, animate: Boolean) {
         plugin.async(source) {
-            val scope = plugin.competitivePhases.current()?.leaderboardScope()
+            val scope = plugin.competitivePhases.primary()?.leaderboardScope()
             if (scope == null) {
-                source.sendRedMessage("Cannot show leaderboard: no competitive league has a completed phase")
+                source.sendRedMessage("Cannot show leaderboard: the primary league has no completed phase")
                 return@async
             }
             plugin.serverSettings.updateLobby { it.copy(showLeaderboard = true) }

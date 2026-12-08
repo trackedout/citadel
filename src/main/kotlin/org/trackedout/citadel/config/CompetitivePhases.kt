@@ -9,22 +9,21 @@ import java.util.logging.Logger
 
 private const val NOT_FOUND = 404
 
-// The phases of the competitive league the lobby shows. The backend picks it: the
-// scored league with an active phase, else the one whose schedule ended last.
+// The phases of the primary league, the one the server settings name as primaryLeague.
 // Calls the backend, so use it off the main thread.
 class CompetitivePhases(
     private val leaguesApi: LeaguesApi,
     private val logger: Logger,
 ) {
-    // Null when no league has a phase schedule or the backend is unreachable
-    fun current(): LeaguePhases? =
+    // Null when the settings name no primary league or the backend is unreachable
+    fun primary(): LeaguePhases? =
         try {
-            leaguesApi.leaguePhasesCurrent()
+            leaguesApi.leaguePhasesPrimary()
         } catch (e: ClientException) {
-            if (e.statusCode != NOT_FOUND) logger.warning("Failed to fetch the current league phases: ${e.message}")
+            if (e.statusCode != NOT_FOUND) logger.warning("Failed to fetch the primary league phases: ${e.message}")
             null
         } catch (e: Exception) {
-            logger.warning("Failed to fetch the current league phases: ${e.message}")
+            logger.warning("Failed to fetch the primary league phases: ${e.message}")
             null
         }
 }

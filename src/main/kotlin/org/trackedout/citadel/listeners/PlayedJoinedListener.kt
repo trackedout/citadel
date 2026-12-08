@@ -83,7 +83,7 @@ class PlayedJoinedListener(
         }
 
         plugin.async(player) {
-            val phases = plugin.competitivePhases.current() ?: return@async
+            val phases = plugin.competitivePhases.primary() ?: return@async
             val activePhase = phases.activePhaseSchedule()
             if (activePhase == null) {
                 val nextPhase = phases.nextPhaseSchedule(Instant.now())
@@ -150,7 +150,7 @@ class PlayedJoinedListener(
         leaderboardAnimationPending.add(player.uniqueId)
         plugin.async(player) {
             try {
-                val scope = plugin.competitivePhases.current()?.leaderboardScope() ?: return@async
+                val scope = plugin.competitivePhases.primary()?.leaderboardScope() ?: return@async
                 if (!plugin.serverSettings.showLeaderboard()) return@async
                 if (configApi.getBool(player.name, scope.seenKey, default = false)) return@async
 

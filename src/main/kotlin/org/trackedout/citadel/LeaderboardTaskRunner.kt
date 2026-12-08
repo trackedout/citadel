@@ -100,7 +100,7 @@ class LeaderboardTaskRunner(
             var maxPhase = 0
             val pointsForPosition = arrayOf(25, 21, 18, 16, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
 
-            plugin.competitivePhases.current()?.leaderboardScope()?.let { scope ->
+            plugin.competitivePhases.primary()?.leaderboardScope()?.let { scope ->
                 maxPhase = parsePhaseDataForAllPlayers(scope, activePlayers, pointsForPosition)
                 currentMaxPhase = maxPhase
             }
@@ -702,8 +702,10 @@ class LeaderboardTaskRunner(
     private fun updateTitleHologram(podium: PodiumRegion?, maxPhase: Int) {
         val manager = FancyHologramsPlugin.get().hologramManager
 
-        manager.holograms.filter { it.data.name.startsWith("leaderboard") && it.data.name != "leaderboard-title" }
+        manager.holograms.filter { it.data.name.startsWith("leaderboard") && (maxPhase == 0 || it.data.name != "leaderboard-title") }
             .forEach { it.deleteHologram(); manager.removeHologram(it) }
+
+        if (maxPhase == 0) return
 
         if (podium?.signBlock == null) return
         val signData = podium.signBlock.blockData as? WallSign ?: return
