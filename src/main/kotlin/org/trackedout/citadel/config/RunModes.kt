@@ -35,7 +35,7 @@ class RunModes(
     }
 
     fun selectableLeagues(playerName: String): List<League> =
-        leagueCache.getLeagues().filter { isSelectable(it, playerName) }
+        leagueCache.getLeagues().filter { isSelectable(it, playerName) }.sortedWith(leagueMenuOrder)
 
     fun isSelectable(league: League, playerName: String): Boolean =
         league.isSelectableRunMode(
