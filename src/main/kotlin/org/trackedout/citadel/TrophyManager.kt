@@ -39,8 +39,7 @@ fun hideTOTs(plugin: Citadel) {
             manager.holograms
                 .filter { it.data.name.startsWith("tot-") }
                 .forEach { hologram ->
-                    hologram.deleteHologram()
-                    manager.removeHologram(hologram)
+                    manager.despawn(hologram)
                 }
         } catch (ex: Exception) {
             plugin.logger.warning("Failed to hide ToT holograms: ${ex.message}")
@@ -76,8 +75,7 @@ fun applyTOTs(plugin: Citadel) {
 
             staleHolograms.forEach { hologram ->
                 plugin.debug("Removing stale hologram: ${hologram.data.name}")
-                hologram.deleteHologram()
-                manager.removeHologram(hologram)
+                manager.despawn(hologram)
             }
         } catch (ex: Exception) {
             plugin.logger.warning("Failed to clean up stale holograms: ${ex.message}")
@@ -289,11 +287,10 @@ fun updateHologram(plugin: Citadel, signBlock: Block, playerName: String?, lines
             )
             hologramData.visibilityDistance = 8
 
-            var hologram = manager.getHologram(name).orElse(manager.create(hologramData).apply { manager.addHologram(this) })
+            var hologram = manager.getHologram(name).orElseGet { manager.create(hologramData).apply { manager.addHologram(this) } }
             val data = hologram.data
             if (data is TextHologramData && data.text != hologramData.text || data.location != hologramLocation) {
-                hologram.deleteHologram()
-                manager.removeHologram(hologram)
+                manager.despawn(hologram)
                 hologram = manager.create(hologramData).apply { manager.addHologram(this) }
                 hologram.queueUpdate()
             }
@@ -301,8 +298,7 @@ fun updateHologram(plugin: Citadel, signBlock: Block, playerName: String?, lines
         } else {
             // Remove hologram if player name is null
             manager.getHologram(name).ifPresent {
-                it.deleteHologram()
-                manager.removeHologram(it)
+                manager.despawn(it)
             }
         }
     } catch (ex: Exception) {

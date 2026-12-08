@@ -424,7 +424,7 @@ class LeaderboardTaskRunner(
         discoverPodiums(world).forEach { updatePodium(it, emptyList(), it.rank, 0) }
         removeStaleNpcs(world, emptySet())
         val manager = FancyHologramsPlugin.get().hologramManager
-        manager.getHologram("leaderboard-title").ifPresent { it.deleteHologram(); manager.removeHologram(it) }
+        manager.getHologram("leaderboard-title").ifPresent { manager.despawn(it) }
     }
 
     private fun removeStaleNpcs(world: World, expectedNpcIds: Set<String>) {
@@ -703,7 +703,7 @@ class LeaderboardTaskRunner(
         val manager = FancyHologramsPlugin.get().hologramManager
 
         manager.holograms.filter { it.data.name.startsWith("leaderboard") && (maxPhase == 0 || it.data.name != "leaderboard-title") }
-            .forEach { it.deleteHologram(); manager.removeHologram(it) }
+            .forEach { manager.despawn(it) }
 
         if (maxPhase == 0) return
 
@@ -732,8 +732,7 @@ class LeaderboardTaskRunner(
             if (data is TextHologramData && data.text == hologramData.text && data.location.distanceSquared(loc) < 0.1) {
                 return // No change needed
             }
-            existing.deleteHologram()
-            manager.removeHologram(existing)
+            manager.despawn(existing)
         }
         val hologram = manager.create(hologramData)
         manager.addHologram(hologram)
