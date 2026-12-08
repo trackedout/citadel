@@ -73,6 +73,7 @@ class LeaderboardTaskRunner(
     private var animationParticipants: Set<UUID>? = null // null = all online players
     val playerData = mutableMapOf<String, PlayerWithPoints>()
     var currentMaxPhase = 0
+    private var leagueTitle = ""
 
     override fun run() {
         doRun(false)
@@ -100,10 +101,12 @@ class LeaderboardTaskRunner(
             var maxPhase = 0
             val pointsForPosition = arrayOf(25, 21, 18, 16, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
 
-            plugin.competitivePhases.primary()?.leaderboardScope()?.let { scope ->
+            val primaryPhases = plugin.competitivePhases.primary()
+            primaryPhases?.leaderboardScope()?.let { scope ->
                 maxPhase = parsePhaseDataForAllPlayers(scope, activePlayers, pointsForPosition)
-                currentMaxPhase = maxPhase
             }
+            currentMaxPhase = maxPhase
+            leagueTitle = primaryPhases?.displayName ?: ""
 
             // Deterministic sort: alphabetical by player name
             val sortedPlayers = activePlayers.values.sortedBy { it.player }
@@ -721,7 +724,7 @@ class LeaderboardTaskRunner(
         hologramData.scale = Vector3f(3f, 3f, 3f)
         hologramData.visibilityDistance = HOLOGRAM_VISIBILITY
         hologramData.text = listOf(
-            "<gold><bold>Season 2 Leaderboard!</bold></gold>",
+            "<gold><bold>${leagueTitle} Leaderboard!</bold></gold>",
             "",
             "<aqua>Showing Phase <gold>${maxPhase}</gold> results</aqua>",
         )
