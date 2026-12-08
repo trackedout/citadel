@@ -25,7 +25,7 @@ class PhaseStatusTest {
     fun `in the last minute of the break`() = assertEquals("Phase 2 starts in <1 min", statusAt("2026-01-15T00:59:18Z"))
 
     @Test
-    fun `hours and minutes`() = assertEquals("Phase 1 starts in 1h 5m", statusAt("2025-12-31T22:55:00Z"))
+    fun `hours round to the nearest hour`() = assertEquals("Phase 1 starts in 1h", statusAt("2025-12-31T22:55:00Z"))
 
     @Test
     fun `before the first phase`() = assertEquals("Phase 1 starts in 1d", statusAt("2025-12-31T00:00:00Z"))

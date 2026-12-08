@@ -1,5 +1,6 @@
 package org.trackedout.citadel.sidebar
 
+import org.trackedout.citadel.RoundedTime
 import org.trackedout.client.models.LeaguePhasesInner
 import java.time.Duration
 import java.time.Instant
@@ -19,17 +20,10 @@ fun phaseStatus(phases: List<LeaguePhasesInner>?, now: Instant): String? {
     return "Season over"
 }
 
-// Short enough for a sidebar line: <1 min, 5 min, 1h 5m, 3d
-fun shortDuration(duration: Duration): String {
-    val days = duration.toDays()
-    val hours = duration.toHours() % 24
-    val minutes = duration.toMinutes() % 60
-
-    return when {
-        days >= 1 -> "${days}d"
-        hours >= 1 && minutes == 0L -> "${hours}h"
-        hours >= 1 -> "${hours}h ${minutes}m"
-        minutes >= 1 -> "$minutes min"
-        else -> "<1 min"
-    }
+// Short enough for a sidebar line: <1 min, 5 min, 2h, 3d
+fun shortDuration(duration: Duration): String = when (val unit = RoundedTime.of(duration)) {
+    is RoundedTime.Days -> "${unit.count}d"
+    is RoundedTime.Hours -> "${unit.count}h"
+    is RoundedTime.Minutes -> "${unit.count} min"
+    RoundedTime.UnderAMinute -> "<1 min"
 }

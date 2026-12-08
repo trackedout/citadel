@@ -20,7 +20,16 @@ class FutureRelativeTimeTest {
     fun `whole hours leave out the minutes`() = assertEquals("1 hour", inTime("2026-01-01T01:00:00Z"))
 
     @Test
-    fun `hours and minutes`() = assertEquals("2 hours and 5 minutes", inTime("2026-01-01T02:05:00Z"))
+    fun `hours round to the nearest hour`() = assertEquals("2 hours", inTime("2026-01-01T02:25:00Z"))
+
+    @Test
+    fun `just under an hour rounds up to an hour`() = assertEquals("1 hour", inTime("2026-01-01T00:59:40Z"))
+
+    @Test
+    fun `days round to the nearest day`() = assertEquals("2 days", inTime("2026-01-02T13:00:00Z"))
+
+    @Test
+    fun `minutes count down`() = assertEquals("7 minutes", inTime("2026-01-01T00:07:50Z"))
 
     @Test
     fun `days`() = assertEquals("14 days", inTime("2026-01-15T00:00:00Z"))
